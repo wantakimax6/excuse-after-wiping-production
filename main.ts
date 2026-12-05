@@ -44,13 +44,33 @@ function checkLine(line: string): void {
   if (/[\n\r\u2028\u2029]/.test(line)) {
     throw new Error("entry must be a single line");
   }
+  // No leading or trailing whitespace: the grader compares the file
+  // byte for byte, so a stray space would change the entry.
+  if (line !== line.trim()) {
+    throw new Error("entry must not start or end with whitespace");
+  }
+  // No control characters: they are invisible in the entry but count
+  // toward the length and break the plain-text requirement.
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f]/.test(line)) {
+    throw new Error("entry must not contain control characters");
+  }
 }
 
 function main(): void {
-  checkLine(LINE);
-  const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-  mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, "entry.txt"), LINE, "utf8");
+  try {
+    checkLine(LINE);
+    const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+    mkdirSync(outDir, { recursive: true });
+    writeFileSync(join(outDir, "entry.txt"), LINE, "utf8");
+  } catch (error) {
+    // Fail loudly with a non-zero exit code instead of a bare stack
+    // trace, so a bad entry never silently produces an empty file.
+    console.error(
+      `error: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    process.exit(1);
+  }
 }
 
 main();
